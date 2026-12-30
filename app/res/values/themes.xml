@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      System-derived DeviceDefault.Settings theme: inherits the active system
+      light/dark colors, accent color, and overlays such as LineageOS's
+      pure-black dark mode. Explicit light/dark choices are applied per-activity
+      with a night-mode Configuration override (see ThemeHelper), so this same
+      style resolves to the matching system light/dark palette.
+    -->
+    <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.Settings">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">?android:attr/colorBackground</item>
+        <item name="android:statusBarColor">?android:attr/colorBackground</item>
+        <item name="android:navigationBarColor">?android:attr/colorBackground</item>
+    </style>
+
+    <style name="AppTheme.Light" parent="@style/AppTheme" />
+    <style name="AppTheme.Dark" parent="@style/AppTheme" />
+</resources>

@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Health</string>
+
+    <!-- Main screen -->
+    <string name="hr_label">Heart Rate</string>
+    <!-- SpO2 label pieces: O + subscript 2 + suffix. -->
+    <string name="spo2_label_o">O</string>
+    <string name="spo2_label_two">2</string>
+    <string name="spo2_label_saturation"> Saturation</string>
+    <string name="unit_bpm">bpm</string>
+    <string name="unit_percent">%</string>
+    <string name="placeholder_dash">--</string>
+    <string name="age_label">Age</string>
+    <string name="graph_finger_prompt_line1">Rest fingertip lightly on the</string>
+    <string name="graph_finger_prompt_line2">rear heart-rate sensor</string>
+    <string name="graph_finger_prompt_cover">Cover the sensor and hold still</string>
+    <string name="graph_legend_ir">IR</string>
+    <string name="graph_legend_red">RED</string>
+    <string name="action_start">Start</string>
+    <string name="action_stop">Stop</string>
+    <string name="disclaimer">Wellness estimate only — not a medical device</string>
+
+    <!-- Status line -->
+    <string name="status_idle">Tap Start, then place finger on sensor</string>
+    <string name="status_waiting">Place finger on rear sensor</string>
+    <string name="status_finger_removed">Finger removed — place it back</string>
+    <string name="status_hold_still">Hold still — %1$d s</string>
+    <string name="status_complete">Measurement complete</string>
+    <string name="status_sensor_permission_required">Sensor permission is required</string>
+    <string name="status_raw_sensor_unavailable">Raw sensor unavailable</string>
+    <string name="status_could_not_start">Could not start raw sensor</string>
+
+    <!-- Estimates -->
+    <string name="estimate_measurement_needed">Measurement needed</string>
+    <string name="estimate_not_enough_signal">Not enough signal</string>
+    <string name="estimate_spo2_unavailable">SpO2 unavailable</string>
+    <string name="assess_normal">Normal</string>
+    <string name="assess_above_normal">Above Normal</string>
+    <string name="assess_high">High</string>
+    <string name="assess_below_normal">Below Normal</string>
+    <string name="assess_low">Low</string>
+
+    <!-- Age dialects -->
+    <string name="dialog_user_age_title">User age</string>
+    <string name="dialog_set">Set</string>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="dialog_clear">Clear</string>
+
+    <!-- Reference ranges -->
+    <string name="range_newborn">Newborn (0-3 months)</string>
+    <string name="range_toddler">Toddler (1-2 years)</string>
+    <string name="range_preschool">Preschool (3-5 years)</string>
+    <string name="range_school_age">School age (6-10 years)</string>
+    <string name="range_adolescent">Adolescent (11-14 years)</string>
+    <string name="range_teen_adult">Teen and adult (15-64 years)</string>
+    <string name="range_older_adult">Older adult (65+ years)</string>
+    <string name="reference_table" formatted="false">Newborn (0-3 months)  SpO2 95-100%  Pulse 100-160 bpm\nInfant (4-12 months)  SpO2 95-100%  Pulse 80-140 bpm\nToddler (1-2 years)  SpO2 95-100%  Pulse 80-130 bpm\nPreschool (3-5 years)  SpO2 95-100%  Pulse 80-120 bpm\nSchool age (6-10 years)  SpO2 95-100%  Pulse 70-110 bpm\nAdolescent (11-14 years)  SpO2 95-100%  Pulse 60-105 bpm\nTeen and adult (15-64 years)  SpO2 95-100%  Pulse 60-100 bpm\nOlder adult (65+)  SpO2 95-100%  Pulse 60-100 bpm</string>
+    <string name="reference_summary">Age %1$d (%2$s): pulse %3$d-%4$d bpm, SpO2 %5$d-%6$d%%</string>
+    <string name="reference_summary_no_age">Age not set — range bars are hidden.</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">Settings</string>
+    <string name="action_back">Back</string>
+    <string name="settings_theme_title">Theme</string>
+    <string name="theme_follow_system">Follow system</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_light">Light</string>
+
+    <string name="settings_age_title">User age</string>
+    <string name="settings_age_caption">Used to pick your normal resting heart-rate range. Leave blank to hide range bars.</string>
+    <string name="settings_age_label">Age</string>
+    <string name="settings_age_years">years</string>
+    <string name="settings_age_cd">Age in years</string>
+
+    <string name="settings_duration_title">Measurement duration</string>
+    <string name="settings_duration_caption">How long the measurement runs while a finger is detected.</string>
+    <string name="settings_duration_value">%1$d s</string>
+    <string name="settings_duration_cd">Measurement duration in seconds</string>
+
+    <string name="settings_waveform_title">Detailed waveform</string>
+    <string name="settings_waveform_label">Show IR and RED traces</string>
+    <string name="settings_waveform_caption">Off uses a simplified single pulse trace.</string>
+    <string name="settings_waveform_cd">Detailed waveform</string>
+
+    <string name="settings_logging_title">Logging &amp; privacy</string>
+    <string name="settings_logging_label">Save session logs</string>
+    <string name="settings_logging_caption">Off by default. Writes session diagnostics and raw sensor readings.</string>
+    <string name="settings_logging_cd">Save session logs</string>
+    <string name="settings_logging_warning">Privacy risk: saved logs can reveal your heart rate, SpO2, raw sensor readings and when you measured. They stay in this app\'s private storage and are never uploaded automatically. Turning logging off stops new logs; existing files remain until you delete them.</string>
+    <string name="logging_on">Logging on</string>
+    <string name="logging_off">Logging off</string>
+    <string name="logging_status">%1$s · Saved files: %2$s</string>
+    <string name="settings_export_button">Export diagnostics &amp; logs</string>
+    <string name="settings_delete_button">Delete saved logs</string>
+    <string name="dialog_delete_logs_title">Delete saved logs</string>
+    <string name="dialog_delete_logs_message">Delete session.log and raw_session.csv? This cannot be undone.</string>
+    <string name="dialog_delete">Delete</string>
+    <string name="toast_logs_deleted">Saved logs deleted</string>
+    <string name="toast_no_picker">No document picker available</string>
+    <string name="toast_exported">Diagnostics exported</string>
+    <string name="toast_export_failed">Export failed: %1$s</string>
+    <string name="export_error_could_not_open_output">Could not open output</string>
+    <string name="logs_none">None</string>
+
+    <string name="settings_diagnostics_title">Diagnostics data</string>
+    <string name="diagnostics_no_sensor">No sensor diagnostics available.</string>
+    <string name="settings_sensor_title">Sensor override</string>
+    <string name="settings_sensor_caption">Advanced: leave blank for automatic detection. Overrides apply when you return to the main screen.</string>
+    <string name="settings_sensor_type_label">Raw sensor type</string>
+    <string name="settings_sensor_type_cd">Raw sensor type override</string>
+    <string name="settings_sensor_red_label">RED LED sysfs path</string>
+    <string name="settings_sensor_red_cd">RED LED sysfs path override</string>
+    <string name="settings_sensor_ir_label">IR LED sysfs path</string>
+    <string name="settings_sensor_ir_cd">IR LED sysfs path override</string>
+    <string name="settings_sensor_reset_button">Reset to automatic</string>
+    <string name="settings_sensor_auto_hint">auto</string>
+    <string name="settings_sensor_auto_label">auto</string>
+    <string name="settings_reference_title">Normal resting ranges</string>
+    <string name="settings_reference_sources">Sources: MedlinePlus, Pulse Oximetry; U.S. FDA, Pulse Oximeter Basics.\nRanges are general guidance; this app is not a medical device.</string>
+
+    <!-- Diagnostics text -->
+    <string name="diag_sensor_line">Sensor: raw optical PPG (type %1$d, %2$s)\n</string>
+    <string name="diag_unknown">unknown</string>
+    <string name="diag_sampling_line">Sampling: ~100 Hz, analysis window 8 s\n</string>
+    <string name="diag_led_paths">LED paths: RED=%1$s  IR=%2$s\n</string>
+    <string name="diag_led_setup_not_run">LED setup: not run\n</string>
+    <string name="diag_led_setup_pending">LED setup: pending\n</string>
+    <string name="diag_no_led_nodes">no LED sysfs nodes found</string>
+    <string name="diag_led_setup_line">LED setup: %1$s (%2$s)\n</string>
+    <string name="diag_ok">OK</string>
+    <string name="diag_failed">FAILED</string>
+    <string name="diag_led_access">LED access: %1$s\n</string>
+    <string name="diag_led_currents_not_configured">LED currents: not configured\n</string>
+    <string name="diag_led_currents">LED currents: IR=%1$s  RED=%2$s  [RED %3$s]\n</string>
+    <string name="diag_red_on">on (finger detected)</string>
+    <string name="diag_red_off_waiting">off (waiting for finger)</string>
+    <string name="diag_red_off">off</string>
+    <string name="diag_raw_line" formatted="false">Raw IR: %.0f  RED: %.0f  Temp: %.0f\n</string>
+    <string name="diag_sensor_events">Sensor events: %1$d\n</string>
+    <string name="diag_finger_line">Finger: %1$s  Stable: %2$s  SNR: %3$.1f\n</string>
+    <string name="diag_yes">yes</string>
+    <string name="diag_no">no</string>
+    <string name="diag_acdc_line">IR AC/DC: %1$.1f/%2$.0f (%3$.3f%%)  RED AC/DC: %4$.1f/%5$.0f (%6$.3f%%)\n</string>
+    <string name="diag_hr_line">HR: %1$.1f bpm (%2$s)  SpO2: %3$.1f %% (%4$s)  R: %5$.3f\n</string>
+    <string name="diag_valid">valid</string>
+    <string name="diag_invalid">no</string>
+
+    <string name="led_access_not_configured">not configured</string>
+    <string name="led_access_pending">pending</string>
+    <string name="led_access_direct">direct sysfs</string>
+    <string name="led_access_root">root (su)</string>
+    <string name="led_access_failed">failed</string>
+    <string name="led_access_none">unavailable</string>
+    <string name="led_msg_direct_write">direct sysfs write</string>
+    <string name="led_msg_direct_failed">direct failed</string>
+    <string name="led_msg_no_nodes">no LED sysfs nodes found</string>
+    <string name="led_msg_su_exit">su exit=%1$d</string>
+    <string name="led_msg_su_out">out=%1$s</string>
+    <string name="led_msg_su_error">su error: %1$s</string>
+    <string name="led_msg_reads">RED=%1$s IR=%2$s</string>
+
+    <string name="settings_diag_theme">Theme: %1$s (%2$s)\n</string>
+    <string name="settings_diag_dark">dark</string>
+    <string name="settings_diag_light">light</string>
+    <string name="settings_diag_age_set">Age: %1$d (%2$s)\n</string>
+    <string name="settings_diag_age_unset">Age: not set (range bars hidden)\n</string>
+    <string name="settings_diag_reference">Reference range: pulse %1$d-%2$d bpm, SpO2 %3$d-%4$d%%\n</string>
+    <string name="settings_diag_reference_hidden">Reference range: hidden until age is set\n</string>
+    <string name="settings_diag_duration">Measurement duration: %1$d s\n</string>
+    <string name="settings_diag_waveform">Waveform: %1$s\n</string>
+    <string name="settings_diag_waveform_detailed">detailed (IR+RED)</string>
+    <string name="settings_diag_waveform_simple">simple (pulse)</string>
+    <string name="settings_diag_logging">Logging: %1$s\n</string>
+    <string name="settings_diag_logging_on">on</string>
+    <string name="settings_diag_logging_off">off (default)</string>
+    <string name="settings_diag_saved_files">Saved log files: %1$s\n</string>
+    <string name="settings_diag_overrides_auto">Sensor overrides: automatic\n</string>
+    <string name="settings_diag_overrides">Sensor overrides: type=%1$s RED=%2$s IR=%3$s\n</string>
+    <string name="settings_diag_footer">\nSpO2 uses the red/IR ratio; LEDs are enabled through direct sysfs when privileged, otherwise root (su). The RED LED is only lit while a finger is detected. This app is a wellness estimator, not a medical device.</string>
+</resources>

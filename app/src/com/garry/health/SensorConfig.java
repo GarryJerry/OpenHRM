@@ -5,7 +5,9 @@ import android.content.Context;
 import android.hardware.Sensor;
 import android.hardware.SensorManager;
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.InputStreamReader;
 import java.util.List;
 
 /**
@@ -106,6 +108,76 @@ public final class SensorConfig {
                 if (new File(candidate).exists()) return candidate;
             } catch (Exception ignored) {
             }
+        }
+        return null;
+    }
+
+    /**
+     * Re-probes any unresolved LED nodes through root. Some ROMs (e.g. the
+     * Snapdragon Note 4) deny untrusted app processes access to
+     * /sys/class/sensors, so File.exists() returns false even though the nodes
+     * exist and are writable through su.
+     */
+    public static SensorConfig resolveLedPathsAsRoot(SensorConfig config) {
+        if (config == null) return null;
+        String red = config.redLedPath;
+        String ir = config.irLedPath;
+        if (red != null && ir != null) return config;
+        String su = RootCheck.findSuBinary();
+        if (su == null) return config;
+        if (red == null) red = findExistingViaRoot(su, RED_LED_CANDIDATES);
+        if (ir == null) ir = findExistingViaRoot(su, IR_LED_CANDIDATES);
+        if (same(red, config.redLedPath) && same(ir, config.irLedPath)) return config;
+        return new SensorConfig(config.sensor, config.rawSensorType, config.sensorName,
+                red, ir);
+    }
+
+    private static boolean same(String a, String b) {
+        return a == null ? b == null : a.equals(b);
+    }
+
+    private static String findExistingViaRoot(String su, String[] candidates) {
+        StringBuilder cmd = new StringBuilder();
+        for (String candidate : candidates) {
+            if (cmd.length() > 0) cmd.append("; ");
+            cmd.append("if [ -e '").append(candidate).append("' ]; then echo '")
+                    .append(candidate).append("'; fi");
+        }
+        java.lang.Process process = null;
+        try {
+            process = new ProcessBuilder(su, "-c", cmd.toString())
+                    .redirectErrorStream(true).start();
+            long deadline = System.currentTimeMillis() + 3000L;
+            boolean exited = false;
+            while (System.currentTimeMillis() < deadline) {
+                try {
+                    process.exitValue();
+                    exited = true;
+                    break;
+                } catch (IllegalThreadStateException stillRunning) {
+                    try {
+                        Thread.sleep(50L);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        return null;
+                    }
+                }
+            }
+            if (!exited) {
+                process.destroy();
+                return null;
+            }
+            try (BufferedReader br = new BufferedReader(
+                    new InputStreamReader(process.getInputStream()))) {
+                String line;
+                while ((line = br.readLine()) != null) {
+                    line = line.trim();
+                    if (!line.isEmpty()) return line;
+                }
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (process != null) process.destroy();
         }
         return null;
     }

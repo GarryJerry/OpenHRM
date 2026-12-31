@@ -53,13 +53,16 @@ public class MainActivity extends Activity implements SensorEventListener, Healt
     private SensorManager sensorManager;
     private Sensor rawSensor;
     private int rawSensorType = SensorConfig.FALLBACK_RAW_SENSOR_TYPE;
-    private SensorConfig sensorConfig;
+    private volatile SensorConfig sensorConfig;
     private HealthView view;
     private PpgAnalyzer analyzer = new PpgAnalyzer();
     private SharedPreferences prefs;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean sensorRegistered = false;
+    private java.lang.Process rootSensorProcess;
+    private int rootSensorGeneration = 0;
+    private boolean rootSensorReady = false;
     private int state = HealthView.STATE_IDLE;
     private int age = ThemeHelper.NO_AGE;
     private long measureDurationMs = ThemeHelper.DEFAULT_DURATION_SEC * 1000L;
@@ -198,7 +201,13 @@ public class MainActivity extends Activity implements SensorEventListener, Healt
             @Override
             public void run() {
                 final boolean root = RootCheck.isRootAvailable();
-                if (root) return;
+                if (root) {
+                    // Some ROMs hide /sys/class/sensors from untrusted apps, so
+                    // resolve the LED paths through su when direct probing fails.
+                    SensorConfig resolved = SensorConfig.resolveLedPathsAsRoot(sensorConfig);
+                    if (resolved != null) sensorConfig = resolved;
+                    return;
+                }
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
@@ -497,27 +506,39 @@ public class MainActivity extends Activity implements SensorEventListener, Healt
         updateStatus();
         view.invalidate();
 
-        boolean ok = sensorManager.registerListener(this, rawSensor, 10000, 0);
+        boolean ok = sensorManager != null && rawSensor != null
+                && sensorManager.registerListener(this, rawSensor, 10000, 0);
         sensorRegistered = ok;
         if (!ok) {
-            logEvent("REGISTER FAILED");
-            state = HealthView.STATE_IDLE;
-            view.setState(state);
-            view.setStatus(getString(R.string.status_could_not_start));
-            closeSessionLog();
-            closeRawLog();
-            return;
+            // Usually a missing/misdeclared sensor permission on the ROM.
+            // Fall back to a root helper process that can enable the sensor.
+            logEvent("DIRECT REGISTER FAILED; starting root sensor bridge");
+            if (!startRootSensor()) {
+                logEvent("REGISTER FAILED");
+                state = HealthView.STATE_IDLE;
+                view.setState(state);
+                view.setStatus(getString(R.string.status_could_not_start));
+                closeSessionLog();
+                closeRawLog();
+                return;
+            }
+        } else {
+            logEvent("REGISTER OK name=" + rawSensor.getName() + " minDelay=" + rawSensor.getMinDelay());
+            scheduleLedSetup();
         }
-        logEvent("REGISTER OK name=" + rawSensor.getName() + " minDelay=" + rawSensor.getMinDelay());
 
         handler.removeCallbacks(ticker);
         handler.post(ticker);
+    }
 
-        // Let the sensor power up and start streaming, then enable the IR LED.
-        // The RED LED stays off until a finger is actually detected.
+    /** Let the sensor power up, then enable the IR LED; RED waits for a finger. */
+    private void scheduleLedSetup() {
         handler.postDelayed(new Runnable() {
             @Override
             public void run() {
+                if (state != HealthView.STATE_WAITING && state != HealthView.STATE_MEASURING) {
+                    return;
+                }
                 applyLedStateAsync(LED_CURRENT, 0, "start", true);
             }
         }, 280);
@@ -532,6 +553,127 @@ public class MainActivity extends Activity implements SensorEventListener, Healt
                 }
             }
         }, 1400);
+    }
+
+    private boolean startRootSensor() {
+        stopRootSensor();
+        final int gen = rootSensorGeneration;
+        String sourceDir = getApplicationInfo() != null ? getApplicationInfo().sourceDir : null;
+        String su = RootCheck.findSuBinary();
+        if (sourceDir == null || su == null) return false;
+        final String escaped = sourceDir.replace("'", "'\\''");
+        final String cmd = "export CLASSPATH='" + escaped
+                + "'; exec app_process /system/bin com.garry.health.RootSensorBridge "
+                + rawSensorType;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    final java.lang.Process p = new ProcessBuilder(su, "-c", cmd)
+                            .redirectErrorStream(true).start();
+                    if (gen != rootSensorGeneration) {
+                        p.destroy();
+                        return;
+                    }
+                    rootSensorProcess = p;
+                    try (BufferedReader br = new BufferedReader(
+                            new InputStreamReader(p.getInputStream()))) {
+                        String line;
+                        while ((line = br.readLine()) != null) {
+                            if (gen != rootSensorGeneration) break;
+                            if (line.startsWith("READY")) {
+                                handler.post(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        if (gen != rootSensorGeneration) return;
+                                        if (state != HealthView.STATE_WAITING
+                                                && state != HealthView.STATE_MEASURING) return;
+                                        if (rootSensorReady) return;
+                                        rootSensorReady = true;
+                                        logEvent("REGISTER OK (root bridge) type=" + rawSensorType);
+                                        scheduleLedSetup();
+                                    }
+                                });
+                            } else if (line.startsWith("EVENT ")) {
+                                String[] parts = line.split(" ");
+                                if (parts.length < 5) continue;
+                                try {
+                                    final long ts = Long.parseLong(parts[1]);
+                                    final float v0 = Float.parseFloat(parts[2]);
+                                    final float v1 = Float.parseFloat(parts[3]);
+                                    final float v2 = Float.parseFloat(parts[4]);
+                                    handler.post(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            if (gen != rootSensorGeneration) return;
+                                            processRawSample(ts, v0, v1, v2);
+                                        }
+                                    });
+                                } catch (NumberFormatException ignored) {
+                                }
+                            } else if (line.startsWith("ERROR")) {
+                                logEvent("ROOT SENSOR ERROR " + line);
+                            }
+                        }
+                    }
+                } catch (Exception e) {
+                    logEvent("ROOT SENSOR EXCEPTION " + e);
+                }
+                handler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (gen != rootSensorGeneration) return;
+                        onRootSensorFailed();
+                    }
+                });
+            }
+        }, "root-sensor").start();
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (gen != rootSensorGeneration || rootSensorReady) return;
+                stopRootSensor();
+                onRootSensorFailed();
+            }
+        }, 6000);
+        return true;
+    }
+
+    private void stopRootSensor() {
+        rootSensorGeneration++;
+        rootSensorReady = false;
+        java.lang.Process p = rootSensorProcess;
+        rootSensorProcess = null;
+        if (p != null) {
+            try {
+                p.getOutputStream().close();
+            } catch (Exception ignored) {
+            }
+            try {
+                p.destroy();
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private void onRootSensorFailed() {
+        if (state != HealthView.STATE_WAITING && state != HealthView.STATE_MEASURING) return;
+        if (rootSensorReady) {
+            logEvent("ROOT SENSOR BRIDGE STOPPED");
+            stopMeasurement();
+            view.setStatus(getString(R.string.status_raw_sensor_unavailable));
+            view.invalidate();
+            return;
+        }
+        logEvent("REGISTER FAILED (root bridge)");
+        stopRootSensor();
+        closeSessionLog();
+        closeRawLog();
+        state = HealthView.STATE_IDLE;
+        view.setState(state);
+        updateStatus();
+        view.setStatus(getString(R.string.status_could_not_start));
+        view.invalidate();
     }
 
     private void stopMeasurement() {
@@ -595,21 +737,26 @@ public class MainActivity extends Activity implements SensorEventListener, Healt
             sensorManager.unregisterListener(this);
         }
         sensorRegistered = false;
+        stopRootSensor();
     }
 
     @Override
     public void onSensorChanged(SensorEvent event) {
         if (event.sensor.getType() != rawSensorType) return;
-        if (state != HealthView.STATE_WAITING && state != HealthView.STATE_MEASURING) return;
         float v0 = event.values.length > 0 ? event.values[0] : 0f;
         float v1 = event.values.length > 1 ? event.values[1] : 0f;
         float v2 = event.values.length > 2 ? event.values[2] : 0f;
+        processRawSample(event.timestamp, v0, v1, v2);
+    }
+
+    private void processRawSample(long timestamp, float v0, float v1, float v2) {
+        if (state != HealthView.STATE_WAITING && state != HealthView.STATE_MEASURING) return;
         rawIr = v0;
         rawRed = v1;
         rawTemp = v2;
         rawEventCount++;
-        logRaw(event.timestamp, v0, v1, v2);
-        analyzer.addSample(event.timestamp, v0, v1, v2);
+        logRaw(timestamp, v0, v1, v2);
+        analyzer.addSample(timestamp, v0, v1, v2);
 
         long now = SystemClock.uptimeMillis();
         if (now - lastAnalyzeMs >= ANALYZE_INTERVAL_MS) {
@@ -817,8 +964,16 @@ public class MainActivity extends Activity implements SensorEventListener, Healt
         res.ok = false;
         res.access = ACCESS_FAILED;
         StringBuilder msg = new StringBuilder();
-        String redPath = sensorConfig != null ? sensorConfig.redLedPath : null;
-        String irPath = sensorConfig != null ? sensorConfig.irLedPath : null;
+        SensorConfig cfg = sensorConfig;
+        if (cfg != null && (cfg.redLedPath == null || cfg.irLedPath == null)) {
+            SensorConfig resolved = SensorConfig.resolveLedPathsAsRoot(cfg);
+            if (resolved != null && resolved != cfg) {
+                sensorConfig = resolved;
+                cfg = resolved;
+            }
+        }
+        String redPath = cfg != null ? cfg.redLedPath : null;
+        String irPath = cfg != null ? cfg.irLedPath : null;
         boolean hasNode = redPath != null || irPath != null;
         boolean useSuDirect = ACCESS_ROOT.equals(knownAccess);
         boolean wroteDirect = false;
@@ -849,7 +1004,9 @@ public class MainActivity extends Activity implements SensorEventListener, Healt
                     if (cmd.length() > 0) cmd.append("; ");
                     cmd.append("echo ").append(redTarget).append(" > ").append(redPath);
                 }
-                Process p = new ProcessBuilder("/system/bin/su", "-c", cmd.toString())
+                String suPath = RootCheck.findSuBinary();
+                if (suPath == null) suPath = "/system/bin/su";
+                Process p = new ProcessBuilder(suPath, "-c", cmd.toString())
                         .redirectErrorStream(true).start();
                 StringBuilder out = new StringBuilder();
                 try (BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream()))) {

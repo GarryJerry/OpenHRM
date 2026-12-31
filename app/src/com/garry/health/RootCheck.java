@@ -106,7 +106,7 @@ public final class RootCheck {
         }
     }
 
-    private static String findSuBinary() {
+    public static String findSuBinary() {
         for (String path : SU_CANDIDATES) {
             try {
                 File f = new File(path);

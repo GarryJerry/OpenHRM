@@ -46,6 +46,11 @@
     <string name="dialog_set">Set</string>
     <string name="dialog_cancel">Cancel</string>
     <string name="dialog_clear">Clear</string>
+    <string name="dialog_ok">OK</string>
+
+    <!-- Root detection warning -->
+    <string name="dialog_root_title">Root access not detected</string>
+    <string name="dialog_root_message">This app will not work correctly without root privileges, because it needs root to control the heart-rate sensor LEDs.\n\nGrant root access (su) to this app, or alternatively install it as a system app.</string>
 
     <!-- Reference ranges -->
     <string name="range_newborn">Newborn (0-3 months)</string>

@@ -182,6 +182,40 @@ public class MainActivity extends Activity implements SensorEventListener, Healt
         if (!hasBodySensorPermission()) {
             requestPermissions(new String[]{Manifest.permission.BODY_SENSORS}, PERM_REQUEST);
         }
+        checkRootAccess();
+    }
+
+    /**
+     * Checks on launch that the app can control the LED sysfs nodes, either as
+     * a privileged system app or through root (su). Shows a warning popup when
+     * neither is available. The su probe runs off the UI thread since granting
+     * root may wait on a root manager prompt.
+     */
+    private void checkRootAccess() {
+        if (RootCheck.isPrivilegedSystemApp(this)) return;
+        if (RootCheck.hasWritableLedNode(sensorConfig)) return;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final boolean root = RootCheck.isRootAvailable();
+                if (root) return;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (isFinishing() || isDestroyed()) return;
+                        showRootWarning();
+                    }
+                });
+            }
+        }, "root-check").start();
+    }
+
+    private void showRootWarning() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.dialog_root_title)
+                .setMessage(R.string.dialog_root_message)
+                .setPositiveButton(R.string.dialog_ok, null)
+                .show();
     }
 
     /** Match the status/navigation bars to the active app theme. */

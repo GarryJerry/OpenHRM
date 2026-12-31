@@ -12,7 +12,10 @@ app/
   AndroidManifest.xml
   res/values/themes.xml          System-derived DeviceDefault.Settings theme
   res/values/strings.xml         All user-visible UI strings
-  res/drawable/ic_launcher.xml
+  res/mipmap/ic_launcher.xml     legacy launcher icon (API < 26)
+  res/mipmap-anydpi-v26/ic_launcher.xml  adaptive launcher icon
+  res/drawable/ic_launcher_foreground.xml  adaptive icon foreground
+  res/values/colors.xml          adaptive icon background color
   res/drawable/ic_settings.xml   monochrome Material gear (24dp)
   res/drawable/ic_arrow_back.xml
   src/com/garry/health/

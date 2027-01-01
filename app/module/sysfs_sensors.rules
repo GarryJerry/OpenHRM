@@ -1,0 +1,5 @@
+allow priv_app sysfs_sensors dir { search read open getattr }
+allow priv_app sysfs_sensors file { ioctl read write getattr lock append map open watch watch_reads }
+allow priv_app sysfs_sensors lnk_file { read getattr }
+# App processes carry MLS categories; sysfs nodes are single-level (s0).
+typeattribute sysfs_sensors mlstrustedobject

@@ -510,10 +510,11 @@ public class MainActivity extends Activity implements SensorEventListener, Healt
                 && sensorManager.registerListener(this, rawSensor, 10000, 0);
         sensorRegistered = ok;
         if (!ok) {
-            // Usually a missing/misdeclared sensor permission on the ROM.
-            // Fall back to a root helper process that can enable the sensor.
-            logEvent("DIRECT REGISTER FAILED; starting root sensor bridge");
-            if (!startRootSensor()) {
+            logEvent("DIRECT REGISTER FAILED");
+            // A system-installed app must not ask for root. A data app falls
+            // back to a root helper process (e.g. ROM missing SSENSOR perms).
+            boolean startedRoot = !RootCheck.isPrivilegedSystemApp(this) && startRootSensor();
+            if (!startedRoot) {
                 logEvent("REGISTER FAILED");
                 state = HealthView.STATE_IDLE;
                 view.setState(state);
@@ -522,6 +523,7 @@ public class MainActivity extends Activity implements SensorEventListener, Healt
                 closeRawLog();
                 return;
             }
+            logEvent("STARTING ROOT SENSOR BRIDGE");
         } else {
             logEvent("REGISTER OK name=" + rawSensor.getName() + " minDelay=" + rawSensor.getMinDelay());
             scheduleLedSetup();
@@ -964,8 +966,10 @@ public class MainActivity extends Activity implements SensorEventListener, Healt
         res.ok = false;
         res.access = ACCESS_FAILED;
         StringBuilder msg = new StringBuilder();
+        boolean systemApp = RootCheck.isPrivilegedSystemApp(this);
         SensorConfig cfg = sensorConfig;
-        if (cfg != null && (cfg.redLedPath == null || cfg.irLedPath == null)) {
+        if (!systemApp && cfg != null
+                && (cfg.redLedPath == null || cfg.irLedPath == null)) {
             SensorConfig resolved = SensorConfig.resolveLedPathsAsRoot(cfg);
             if (resolved != null && resolved != cfg) {
                 sensorConfig = resolved;
@@ -993,7 +997,7 @@ public class MainActivity extends Activity implements SensorEventListener, Healt
         } else if (!useSuDirect) {
             msg.append(getString(R.string.led_msg_no_nodes));
         }
-        if (!wroteDirect && hasNode) {
+        if (!wroteDirect && hasNode && !systemApp) {
             // User-installed APK fallback: ask root (Magisk su).
             try {
                 StringBuilder cmd = new StringBuilder();

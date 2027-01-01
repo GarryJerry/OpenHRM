@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.garry.health.permission"
+    android:versionCode="1"
+    android:versionName="1.0">
+
+    <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="30" />
+
+    <!-- Some ROMs (e.g. APQ8084 LineageOS) omit this Samsung permission
+         definition. This tiny system helper declares it as a normal permission
+         so the privileged Health app (and not a root-installed data app) gets
+         sensor access from the module installation. -->
+    <permission
+        android:name="com.samsung.permission.SSENSOR"
+        android:protectionLevel="normal" />
+
+    <application
+        android:allowBackup="false"
+        android:hasCode="false"
+        android:label="Health sensor support" />
+</manifest>

@@ -50,7 +50,7 @@
 
     <!-- Root detection warning -->
     <string name="dialog_root_title">Root access not detected</string>
-    <string name="dialog_root_message">This app will not work correctly without root privileges, because it needs root to control the heart-rate sensor LEDs.\n\nGrant root access (su) to this app, or alternatively install it as a system app.</string>
+    <string name="dialog_root_message">This app will not work correctly without root privileges, because it needs root to control the heart-rate sensor LEDs.\n\nGrant root access (su) to this app, or alternatively rename Health.apk to Health.zip and install it through Magisk or recovery to make it a system app.</string>
 
     <!-- Reference ranges -->
     <string name="range_newborn">Newborn (0-3 months)</string>

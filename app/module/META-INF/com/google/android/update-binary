@@ -1,0 +1,114 @@
+#!/sbin/sh
+umask 022
+
+OUTFD="$2"
+ZIPFILE="$3"
+
+ui_print() {
+  if [ -n "$OUTFD" ] && [ -e "/proc/self/fd/$OUTFD" ]; then
+    printf 'ui_print %s\nui_print\n' "$1" >> "/proc/self/fd/$OUTFD"
+  else
+    printf '%s\n' "$1"
+  fi
+}
+
+fail() {
+  ui_print "! $1"
+  exit 1
+}
+
+if [ -z "$ZIPFILE" ] || [ ! -f "$ZIPFILE" ]; then
+  fail "ZIP file not found: $ZIPFILE"
+fi
+case "$ZIPFILE" in
+  /*) ;;
+  *) ZIPFILE="$(pwd)/$ZIPFILE" ;;
+esac
+
+ui_print "- Installing Health to /system/priv-app"
+
+# Recovery installs always write directly to /system, even when Magisk or
+# KernelSU is installed. Some recoveries mount a system-as-root partition at
+# /system_root (with /system as a symlink), others mount it at /system.
+mount /system_root 2>/dev/null || true
+mount /system 2>/dev/null || true
+
+SYS=
+for candidate in /system /system_root/system /system/system; do
+  if [ -d "$candidate/priv-app" ]; then
+    SYS="$candidate"
+    break
+  fi
+done
+if [ -z "$SYS" ]; then
+  fail "Could not find mounted /system/priv-app"
+fi
+
+mount -o rw,remount /system_root 2>/dev/null || true
+mount -o rw,remount /system 2>/dev/null || true
+mount -o rw,remount "$SYS" 2>/dev/null || \
+  mount -o remount,rw "$SYS" 2>/dev/null || true
+
+DEST="$SYS/priv-app/Health"
+mkdir -p "$DEST" || fail "Could not create $DEST"
+cp -f "$ZIPFILE" "$DEST/Health.apk" || fail "Could not copy Health.apk to $DEST"
+chmod 0755 "$DEST" 2>/dev/null || true
+chmod 0644 "$DEST/Health.apk" 2>/dev/null || true
+chown 0:0 "$DEST" "$DEST/Health.apk" 2>/dev/null || true
+if command -v chcon >/dev/null 2>&1; then
+  chcon -R u:object_r:system_file:s0 "$DEST" 2>/dev/null || true
+fi
+
+# Helper system app that declares com.samsung.permission.SSENSOR as normal.
+HELPER_DIR="$SYS/app/HealthPermission"
+HELPER_APK="$HELPER_DIR/HealthPermission.apk"
+mkdir -p "$HELPER_DIR" || fail "Could not create $HELPER_DIR"
+if ! unzip -p "$ZIPFILE" "system/app/HealthPermission/HealthPermission.apk" \
+    > "$HELPER_APK" 2>/dev/null; then
+  rm -f "$HELPER_APK" 2>/dev/null || true
+  fail "Could not extract HealthPermission.apk"
+fi
+chmod 0755 "$HELPER_DIR" 2>/dev/null || true
+chmod 0644 "$HELPER_APK" 2>/dev/null || true
+chown 0:0 "$HELPER_DIR" "$HELPER_APK" 2>/dev/null || true
+if command -v chcon >/dev/null 2>&1; then
+  chcon -R u:object_r:system_file:s0 "$HELPER_DIR" 2>/dev/null || true
+fi
+
+# Some ROMs (e.g. Snapdragon Note 4) omit this permission definition. Never
+# replace a definition that is already present on the system.
+system_has_ssensor_xml() {
+  for path in \
+    /vendor/etc/permissions/com.samsung.permission.SSENSOR.xml \
+    /system/vendor/etc/permissions/com.samsung.permission.SSENSOR.xml \
+    /system_root/vendor/etc/permissions/com.samsung.permission.SSENSOR.xml \
+    /system_root/system/vendor/etc/permissions/com.samsung.permission.SSENSOR.xml \
+    "$SYS/vendor/etc/permissions/com.samsung.permission.SSENSOR.xml" \
+    "$SYS/etc/permissions/com.samsung.permission.SSENSOR.xml" \
+    /system/product/etc/permissions/com.samsung.permission.SSENSOR.xml \
+    /product/etc/permissions/com.samsung.permission.SSENSOR.xml; do
+    [ -f "$path" ] && return 0
+  done
+  return 1
+}
+if ! system_has_ssensor_xml; then
+  mkdir -p "$SYS/etc/permissions" 2>/dev/null || true
+  if unzip -p "$ZIPFILE" \
+      "system/vendor/etc/permissions/com.samsung.permission.SSENSOR.xml" \
+      > "$SYS/etc/permissions/com.samsung.permission.SSENSOR.xml" 2>/dev/null; then
+    chmod 0644 "$SYS/etc/permissions/com.samsung.permission.SSENSOR.xml" 2>/dev/null || true
+    chown 0:0 "$SYS/etc/permissions/com.samsung.permission.SSENSOR.xml" 2>/dev/null || true
+    if command -v chcon >/dev/null 2>&1; then
+      chcon u:object_r:system_file:s0 \
+        "$SYS/etc/permissions/com.samsung.permission.SSENSOR.xml" 2>/dev/null || true
+    fi
+    ui_print "- Installed missing SSENSOR permission definition"
+  else
+    rm -f "$SYS/etc/permissions/com.samsung.permission.SSENSOR.xml" 2>/dev/null || true
+  fi
+fi
+
+sync 2>/dev/null || true
+ui_print "- Installed $DEST/Health.apk"
+ui_print "- Done. Reboot to apply."
+exit 0

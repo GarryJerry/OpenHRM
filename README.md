@@ -29,7 +29,15 @@ app/
     RootSensorBridge.java root app_process fallback for blocked raw sensors
     AppLogs.java          opt-in logging, retention/clear and zip export helpers
     PpgAnalyzer.java      pure-Java HR/SpO2 estimator
-build_app.sh              builds Health.apk and optional privileged APK + flashable ZIP
+  permission/AndroidManifest.xml  module-only helper app declaring SSENSOR normal
+  module/                 Magisk/recovery payload embedded in Health.apk
+    module.prop
+    customize.sh
+    post-fs-data.sh
+    sysfs_sensors.rules
+    META-INF/com/google/android/update-binary
+    system/vendor/etc/permissions/com.samsung.permission.SSENSOR.xml
+build_app.sh              builds the single hybrid Health.apk
 build.gradle              root Gradle build file
 settings.gradle           Gradle project settings
 gradle.properties         Gradle/AGP properties
@@ -59,10 +67,10 @@ The Gradle build signs the release APK with a local signing key when one is
 present (`app/health.jks`, or `HEALTH_KEYSTORE=/path/to/key.jks`; passwords and
 alias can be supplied with `HEALTH_STORE_PASSWORD`, `HEALTH_KEY_ALIAS`,
 `HEALTH_KEY_PASSWORD`). If no local key exists, the release APK is left
-unsigned. The Gradle build does not build the privileged variant; use
-`build_app.sh` for that.
+unsigned. The Gradle build produces a plain APK; use `build_app.sh` to produce
+the hybrid APK that also works as a Magisk module / recovery zip.
 
-### Standalone script (user + optional privileged APK)
+### Standalone script (single hybrid APK)
 
 Requires Android SDK build-tools (`aapt2`, `d8`, `zipalign`, `apksigner`) on
 `PATH` and an Android 11 (API 30) `android.jar` (tested with build-tools 37).
@@ -75,21 +83,30 @@ Set `ANDROID_JAR=/path/to/android.jar` (or `ANDROID_HOME` /
 
 The script produces:
 
-- **`Health.apk`** - normal user-installed app. If `app/health.jks` (or
-  `HEALTH_KEYSTORE`) is missing, the script generates a local development key
-  on demand (default password `android`, alias `health`). The generated key is
-  for local testing only and is never included in a release tarball.
-- **`Health-priv.apk`** (optional) - same code signed with a ROM platform key
-  and declaring `android:sharedUserId="android.uid.system"`. Supply the key
-  and certificate with `HEALTH_PLATFORM_KEY` / `HEALTH_PLATFORM_CERT` (or
-  `PLATFORM_KEY` / `PLATFORM_CERT`), or place them at
-  `app/keys/platform.pk8` and `app/keys/platform.x509.pem`. If they are not
-  available, the script skips the privileged APK and ZIP. Use the platform key
-  that matches your ROM; the app does not ship one.
-- **`Health-priv.zip`** (optional, automatic) - flashable package containing
-  `Health-priv.apk` at `system/priv-app/Health/Health.apk`, a Magisk module
-  descriptor, and a dual-mode recovery installer. It is generated
-  automatically whenever the privileged APK is built.
+- **`Health.apk`** - a single artifact that is both a normal signed APK and a
+  Magisk/recovery module zip. If `app/health.jks` (or `HEALTH_KEYSTORE`) is
+  missing, the script generates a local development key on demand (default
+  password `android`, alias `health`). The generated key is for local testing
+  only and is never included in a release tarball.
+
+Install modes for the same file:
+
+- **Normal APK install** (`adb install Health.apk` / package installer) - runs
+  as a regular data app and uses `su` for the raw sensor fallback and LED sysfs
+  writes.
+- **Magisk** (rename `Health.apk` to `Health.zip`, install through the Magisk
+  app or `magisk --install-module`) - installs a module that places the same
+  APK at `/system/priv-app/Health/Health.apk`, installs a tiny helper system
+  app (`/system/app/HealthPermission/HealthPermission.apk`) that declares the
+  missing `com.samsung.permission.SSENSOR` as a normal permission, adds the
+  SSENSOR permission XML that grants the `radio` group (for the sensor sysfs
+  nodes) only if the ROM does not already provide that XML, and applies the
+  `sysfs_sensors.rules` policy from `post-fs-data.sh` so the privileged app can
+  access the LED sysfs nodes directly without root. Keeping the permission
+  declaration in
+  the module-only helper preserves the normal data-app root sensor fallback.
+- **Recovery** (rename `Health.apk` to `Health.zip` and flash in TWRP-like
+  recovery) - installs directly to `/system`.
 
 
 ## Usage
@@ -161,10 +178,10 @@ These notes are based on inspecting public device trees/manifests and the
 proprietary sensor HAL binaries referenced by them plus testing on the Note 4 (treltexx). They are estimates, not guarantees;
 device variants and ROM builds can differ.
 
-| Platform / devices | Raw sensor findings | LED control findings | Status in Health v1.1 |
+| Platform / devices | Raw sensor findings | LED control findings | Status |
 | --- | --- | --- | --- |
-| Exynos 5433 - Galaxy Note 4 | `com.samsung.sensor.bio`, type `65561` (`MAX86902`) | `/sys/class/sensors/hrm_sensor/led_current1` = RED, `led_current2` = IR; current 128; direct sysfs or `su` | **Verified working** on the test device |
-| APQ8084 - Galaxy Note 4 | `sensors.vendor.apq8084.so` exposes `com.samsung.sensor.bio` / `MAX86902` (type `65561`) with `com.samsung.permission.SSENSOR` | `/sys/class/sensors/hrm_sensor/led_current1/2`; ROM lacks the `SSENSOR` permission definition and blocks sysfs probing, so root sensor-bridge + root LED fallback are used | **Working with root fallback** on `trlte` |
+| Exynos 5433 - Galaxy Note 4 | `com.samsung.sensor.bio`, type `65561` (`MAX86902`) | `/sys/class/sensors/hrm_sensor/led_current1` = RED, `led_current2` = IR; current 128; direct sysfs or `su` | Working |
+| APQ8084 - Galaxy Note 4 | `sensors.vendor.apq8084.so` exposes `com.samsung.sensor.bio` / `MAX86902` (type `65561`) with `com.samsung.permission.SSENSOR` | `/sys/class/sensors/hrm_sensor/led_current1/2`; ROM lacks the `SSENSOR` permission definition and blocks sysfs probing. A normal install uses the root sensor-bridge + root LED fallback; the Magisk module installs the permission XML, priv-app APK and sysfs sepolicy so it runs without root | Working |
 | Exynos 7420 - Galaxy S6 / Note 5 (`universal7420`) | `sensors.universal7420.so` has `HrmSpO2Sensor` using type `65561` and `HrmLedSensor` types starting at `65571`; string type `com.samsung.sensor.bio` | Sysfs strings include `hrm_sensor/led_current` and `hrm_sensor/led_current1` (HAL selects the node per board); `part_type`, `alc_enable`, `hrm_flush`; no `led_current2` string found | Sensor discovery should work; RED candidate fallback covers `led_current1`/`led_current`, but IR LED path mapping is uncertain - **needs device testing** |
 | Exynos 8890 - Galaxy S7 / Note 7 (`universal8890`) and Exynos 8895 - Galaxy S8 / Note 8 (`universal8895`) | `sensors.bio.so` exposes `com.samsung.sensor.bio`, `bio_alc`, `hrm_led_ir`, `hrm_led_red`; `HrmSensor_common` uses type `65561` | LED/HRM control uses `/dev/max_hrm`; `hrm_sensor` sysfs only shows `name`, `threshold`, `osc_trim`, `eol_test`, `hrm_flush` (no `led_current*` nodes) | Raw sensor discovery likely works, but current sysfs LED control is **not compatible**; a `/dev/max_hrm` backend would be needed - research only |
 | Exynos 9810 - Galaxy S9 / Note 9 (`universal9810`) | Device tree/HAL config lists `sensors.sensorhub.so`, `sensors.grip.so`, `sensors.bio.so`; the proprietary `sensors.sensorhub.so` binary could not be reliably fetched/analyzed during research | Unknown from available research; likely SensorHub-based and possibly different from sysfs LED nodes | **Unverified**; inspect Settings > Diagnostics and use Sensor override if the raw sensor is exposed, otherwise needs device testing |

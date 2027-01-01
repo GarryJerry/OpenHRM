@@ -1,0 +1,6 @@
+id=health
+name=Health
+version=1.2
+versionCode=3
+author=GarryJerry
+description=System Health app in /system/priv-app with direct sensor access
